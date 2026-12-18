@@ -1,0 +1,33 @@
+# Runs tests and the build on pull requests (and on pushes to branches other than main).
+# It never deploys. Deployment stays with deploy-pages.yml on pushes to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+          pip install pillow
+          python3 scripts/generate-icons.py
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

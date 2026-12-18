@@ -1,0 +1,64 @@
+# OPTIONAL draft — not enabled until Sura decides to use it.
+#
+# Lets Claude respond when someone writes "@claude" in an issue, issue comment,
+# PR review or PR review comment. Based on the official example from
+# anthropics/claude-code-action (v1).
+#
+# Required secret (only if Sura wants this):
+#   GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
+#   Name: ANTHROPIC_API_KEY   Value: an Anthropic API key
+#   (Alternatively CLAUDE_CODE_OAUTH_TOKEN from "claude setup-token", with
+#    claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }} instead.)
+#
+# Notes:
+# - Install the Claude GitHub App on this repository for the action to comment.
+# - Anyone who can comment on this PUBLIC repo could write "@claude". Consider
+#   limiting use to the owner, and review every PR Claude opens before merging.
+# - Claude must follow CLAUDE.md: show prices only, never push to main.
+
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: |
+            --max-turns 20
+            --allowedTools "Bash(npm ci),Bash(npm test),Bash(npm run build),Bash(npx vitest *)"
