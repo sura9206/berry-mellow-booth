@@ -250,6 +250,19 @@ describe("screen copy", () => {
     for (const pattern of forbidden) {
       if (pattern.test(html)) hits.push(`index.html ${pattern}`);
     }
+    // Public docs and AI-assistant guidance are published too, so scan them as well.
+    for (const doc of ["../README.md", "../CLAUDE.md"]) {
+      const path = join(root, doc);
+      let text: string;
+      try {
+        text = readFileSync(path, "utf8");
+      } catch {
+        continue;
+      }
+      for (const pattern of forbidden) {
+        if (pattern.test(text)) hits.push(`${doc} ${pattern}`);
+      }
+    }
     expect(hits).toEqual([]);
   });
 });
